@@ -22,6 +22,7 @@ export default function Home() {
   const [selectedDestination, setSelectedDestination] = useState(null);
 
   const [routes, setRoutes] = useState([]);
+  const [selectedRouteId, setSelectedRouteId] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState("");
 
@@ -50,6 +51,7 @@ export default function Home() {
     requestRef.current = null;
 
     setRoutes([]);
+    setSelectedRouteId(null);
     setRouteError("");
     setRouteLoading(false);
   }
@@ -88,6 +90,7 @@ export default function Home() {
       }
 
       setRoutes(data.routes);
+      setSelectedRouteId(data.routes[0].id);
 
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -103,7 +106,7 @@ export default function Home() {
     }
   }
 
-  const selectedRoute = routes[0] || null;
+  
 
   return (
     <div className="dashboard">
@@ -193,7 +196,30 @@ export default function Home() {
             </div>
           )}
 
-          <RouteCard route={selectedRoute} />
+          {routes.length > 0 && (
+            <div className="route-options">
+              <h3>
+                {routes.length} Walking {routes.length === 1 ? "Route" : "Routes"}
+              </h3>
+
+              <p className="route-helper">
+                Select a route to highlight it on the map.
+              </p>
+
+              {routes.map((route) => (
+                <RouteCard
+                  key={route.id}
+                  route={route}
+                  selected={selectedRouteId === route.id}
+                  onSelect={() => setSelectedRouteId(route.id)}
+                />
+              ))}
+
+              <p className="walking-route-attribution">
+                Routing by OpenRouteService and OpenStreetMap contributors.
+              </p>
+            </div>
+          )}
 
           <hr />
 
@@ -231,10 +257,13 @@ export default function Home() {
             position={position}
             located={located}
             destination={selectedDestination}
-            route={selectedRoute}
+            routes={routes}
+            selectedRouteId={selectedRouteId}
+            onRouteSelect={setSelectedRouteId}
           />
         </section>
       </main>
     </div>
   );
 }
+

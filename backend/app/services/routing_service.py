@@ -36,7 +36,12 @@ async def generate_walking_routes(
             [start_longitude, start_latitude],
             [end_longitude, end_latitude]
         ],
-        "instructions": False
+        "instructions": False,
+        "alternative_routes": {
+            "target_count": 3,
+            "weight_factor": 1.6,
+            "share_factor": 0.8
+        }
     }
 
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -64,4 +69,5 @@ async def generate_walking_routes(
         })
 
     return routes
+
 

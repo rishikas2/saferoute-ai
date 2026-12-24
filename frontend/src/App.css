@@ -545,3 +545,58 @@ button:disabled {
     overflow-wrap: anywhere;
 }
 
+
+/* Alternative route selection */
+
+.route-options {
+    margin-top: 18px;
+}
+
+.route-options h3 {
+    margin-bottom: 6px;
+    font-size: 16px;
+}
+
+.walking-route-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+        border-color 0.2s,
+        background 0.2s,
+        box-shadow 0.2s;
+}
+
+.walking-route-card.route-selected {
+    border: 2px solid #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.walking-route-card.route-unselected {
+    border: 2px solid #cbd5e1;
+    background: #f8fafc;
+}
+
+.walking-route-card.route-unselected:hover {
+    border-color: #60a5fa;
+    background: #eff6ff;
+}
+
+.route-unselected .walking-route-heading {
+    color: #475569;
+}
+
+.route-selection-icon {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+}
+
+.route-options > .walking-route-attribution {
+    color: #94a3b8;
+    line-height: 1.5;
+}
+

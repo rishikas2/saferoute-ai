@@ -11,7 +11,7 @@ const MAP_STYLES = {
   positron: "https://tiles.openfreemap.org/styles/positron"
 };
 
-export default function MapView({ position, located, destination, route }) {
+export default function MapView({ position, located, destination, routes, selectedRouteId, onRouteSelect }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -161,39 +161,29 @@ export default function MapView({ position, located, destination, route }) {
 
     if (!map) return;
 
-    function renderRoute() {
+    const sourceId = "walking-route";
+    const outlineId = "walking-route-outline";
+    const layerId = "walking-route-line";
+    const selectedLayerId = "walking-route-selected";
+
+    function renderRoutes() {
       if (!map.isStyleLoaded()) return;
 
-      const sourceId = "walking-route";
-      const outlineId = "walking-route-outline";
-      const layerId = "walking-route-line";
-
-      if (!route?.geometry) {
-        if (map.getLayer(layerId)) {
-          map.removeLayer(layerId);
-        }
-
-        if (map.getLayer(outlineId)) {
-          map.removeLayer(outlineId);
-        }
-
-        if (map.getSource(sourceId)) {
-          map.removeSource(sourceId);
-        }
-
-        return;
-      }
-
       const data = {
-        type: "Feature",
-        properties: {},
-        geometry: route.geometry
+        type: "FeatureCollection",
+        features: routes.map((route) => ({
+          type: "Feature",
+          properties: {
+            routeId: route.id
+          },
+          geometry: route.geometry
+        }))
       };
 
-      const existingSource = map.getSource(sourceId);
+      const source = map.getSource(sourceId);
 
-      if (existingSource) {
-        existingSource.setData(data);
+      if (source) {
+        source.setData(data);
       } else {
         map.addSource(sourceId, {
           type: "geojson",
@@ -212,8 +202,7 @@ export default function MapView({ position, located, destination, route }) {
           },
           paint: {
             "line-color": "#ffffff",
-            "line-width": 10,
-            "line-opacity": 0.95
+            "line-width": 10
           }
         });
       }
@@ -228,43 +217,85 @@ export default function MapView({ position, located, destination, route }) {
             "line-join": "round"
           },
           paint: {
-            "line-color": "#2563eb",
+            "line-color": "#94a3b8",
             "line-width": 6,
-            "line-opacity": 1
+            "line-opacity": 0.9
           }
         });
       }
+
+      if (!map.getLayer(selectedLayerId)) {
+        map.addLayer({
+          id: selectedLayerId,
+          type: "line",
+          source: sourceId,
+          layout: {
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#2563eb",
+            "line-width": 7
+          }
+        });
+      }
+
+      map.setFilter(selectedLayerId, [
+        "==",
+        ["get", "routeId"],
+        selectedRouteId ?? -1
+      ]);
     }
 
-    function fitRoute() {
-      if (!route?.geometry?.coordinates?.length) return;
+    function handleRouteClick(event) {
+      const layers = [selectedLayerId, layerId].filter(
+        (id) => map.getLayer(id)
+      );
 
-      const bounds = new maplibregl.LngLatBounds();
+      if (!layers.length) return;
 
+      const features = map.queryRenderedFeatures(
+        event.point,
+        { layers }
+      );
+
+      if (features.length) {
+        onRouteSelect(Number(features[0].properties.routeId));
+      }
+    }
+
+    map.on("style.load", renderRoutes);
+    map.on("click", handleRouteClick);
+
+    renderRoutes();
+
+    return () => {
+      map.off("style.load", renderRoutes);
+      map.off("click", handleRouteClick);
+    };
+  }, [routes, selectedRouteId, onRouteSelect]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map || !routes.length) return;
+
+    const bounds = new maplibregl.LngLatBounds();
+
+    routes.forEach((route) => {
       route.geometry.coordinates.forEach((coordinate) => {
         bounds.extend(coordinate);
       });
+    });
 
+    if (!bounds.isEmpty()) {
       map.fitBounds(bounds, {
         padding: 80,
         maxZoom: 17,
         duration: 1500
       });
     }
-
-    function handleStyleLoad() {
-      renderRoute();
-    }
-
-    map.on("style.load", handleStyleLoad);
-
-    renderRoute();
-    fitRoute();
-
-    return () => {
-      map.off("style.load", handleStyleLoad);
-    };
-  }, [route]);
+  }, [routes]);
 
   function changeStyle(nextStyle) {
     setStyle(nextStyle);
@@ -338,6 +369,7 @@ export default function MapView({ position, located, destination, route }) {
     </div>
   );
 }
+
 
 
 
