@@ -417,3 +417,131 @@ button:disabled {
     transform: rotate(360deg);
   }
 }
+
+/* Walking route information */
+
+.walking-route-card {
+    padding: 16px;
+    margin-top: 16px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+}
+
+.walking-route-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #1d4ed8;
+    margin-bottom: 14px;
+}
+
+.walking-route-heading h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.walking-route-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.walking-route-metric {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: white;
+    border-radius: 8px;
+    color: #1e40af;
+}
+
+.walking-route-metric strong {
+    display: block;
+    font-size: 17px;
+}
+
+.walking-route-metric span {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+}
+
+.walking-route-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 12px;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.walking-route-notice svg {
+    flex-shrink: 0;
+}
+
+.walking-route-attribution {
+    margin-top: 12px;
+    font-size: 10px;
+    color: #64748b;
+}
+
+.find-route-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.find-route-button:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.find-route-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.route-error {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+
+.route-helper {
+    margin-top: 8px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.sidebar {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.walking-route-metric {
+    min-width: 0;
+}
+
+.walking-route-metric strong {
+    overflow-wrap: anywhere;
+}
+

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   MapPin,
@@ -6,17 +6,26 @@ import {
   Hospital,
   Shield,
   Pill,
-  Info
+  Info,
+  Footprints,
+  LoaderCircle
 } from "lucide-react";
 
 import MapView from "../components/MapView";
 import SearchPanel from "../components/SearchPanel";
+import RouteCard from "../components/RouteCard";
 import useGeolocation from "../hooks/useGeolocation";
-import { checkHealth } from "../services/api";
+import { checkHealth, getWalkingRoutes } from "../services/api";
 
 export default function Home() {
   const [connected, setConnected] = useState(false);
   const [selectedDestination, setSelectedDestination] = useState(null);
+
+  const [routes, setRoutes] = useState([]);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState("");
+
+  const requestRef = useRef(null);
 
   const {
     position,
@@ -31,6 +40,70 @@ export default function Home() {
       .then((data) => setConnected(data.status === "healthy"))
       .catch(() => setConnected(false));
   }, []);
+
+  useEffect(() => {
+    return () => requestRef.current?.abort();
+  }, []);
+
+  function clearRoutes() {
+    requestRef.current?.abort();
+    requestRef.current = null;
+
+    setRoutes([]);
+    setRouteError("");
+    setRouteLoading(false);
+  }
+
+  function handleDestination(destination) {
+    clearRoutes();
+    setSelectedDestination(destination);
+  }
+
+  function handleLocate() {
+    clearRoutes();
+    locate();
+  }
+
+  async function findRoutes() {
+    if (!located || !selectedDestination || loading) return;
+
+    clearRoutes();
+
+    const controller = new AbortController();
+    requestRef.current = controller;
+
+    setRouteLoading(true);
+
+    try {
+      const data = await getWalkingRoutes(
+        position,
+        selectedDestination,
+        controller.signal
+      );
+
+      if (controller.signal.aborted) return;
+
+      if (!data.routes?.length) {
+        throw new Error("No walking routes were found.");
+      }
+
+      setRoutes(data.routes);
+
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setRouteError(
+          err.message || "Unable to calculate walking routes."
+        );
+      }
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setRouteLoading(false);
+      }
+    }
+  }
+
+  const selectedRoute = routes[0] || null;
 
   return (
     <div className="dashboard">
@@ -69,7 +142,7 @@ export default function Home() {
           <button
             type="button"
             className="secondary-button"
-            onClick={locate}
+            onClick={handleLocate}
             disabled={loading}
           >
             <LocateFixed size={18} />
@@ -78,7 +151,49 @@ export default function Home() {
 
           {error && <p className="error">{error}</p>}
 
-          <SearchPanel onSelect={setSelectedDestination} />
+          <SearchPanel onSelect={handleDestination} />
+
+          <button
+            type="button"
+            className="find-route-button"
+            onClick={findRoutes}
+            disabled={
+              !located ||
+              !selectedDestination ||
+              routeLoading ||
+              loading
+            }
+          >
+            {routeLoading ? (
+              <LoaderCircle size={18} className="spinner" />
+            ) : (
+              <Footprints size={18} />
+            )}
+
+            {routeLoading
+              ? "Calculating walking routes..."
+              : "Find Walking Routes"}
+          </button>
+
+          {!located && (
+            <p className="route-helper">
+              Enable your current location to calculate a route.
+            </p>
+          )}
+
+          {located && !selectedDestination && (
+            <p className="route-helper">
+              Search and select your destination.
+            </p>
+          )}
+
+          {routeError && (
+            <div className="route-error" role="alert">
+              {routeError}
+            </div>
+          )}
+
+          <RouteCard route={selectedRoute} />
 
           <hr />
 
@@ -116,6 +231,7 @@ export default function Home() {
             position={position}
             located={located}
             destination={selectedDestination}
+            route={selectedRoute}
           />
         </section>
       </main>

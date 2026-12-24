@@ -11,7 +11,7 @@ const MAP_STYLES = {
   positron: "https://tiles.openfreemap.org/styles/positron"
 };
 
-export default function MapView({ position, located, destination }) {
+export default function MapView({ position, located, destination, route }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -156,6 +156,116 @@ export default function MapView({ position, located, destination }) {
     }
   }, [destination, position, located]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    function renderRoute() {
+      if (!map.isStyleLoaded()) return;
+
+      const sourceId = "walking-route";
+      const outlineId = "walking-route-outline";
+      const layerId = "walking-route-line";
+
+      if (!route?.geometry) {
+        if (map.getLayer(layerId)) {
+          map.removeLayer(layerId);
+        }
+
+        if (map.getLayer(outlineId)) {
+          map.removeLayer(outlineId);
+        }
+
+        if (map.getSource(sourceId)) {
+          map.removeSource(sourceId);
+        }
+
+        return;
+      }
+
+      const data = {
+        type: "Feature",
+        properties: {},
+        geometry: route.geometry
+      };
+
+      const existingSource = map.getSource(sourceId);
+
+      if (existingSource) {
+        existingSource.setData(data);
+      } else {
+        map.addSource(sourceId, {
+          type: "geojson",
+          data
+        });
+      }
+
+      if (!map.getLayer(outlineId)) {
+        map.addLayer({
+          id: outlineId,
+          type: "line",
+          source: sourceId,
+          layout: {
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": 10,
+            "line-opacity": 0.95
+          }
+        });
+      }
+
+      if (!map.getLayer(layerId)) {
+        map.addLayer({
+          id: layerId,
+          type: "line",
+          source: sourceId,
+          layout: {
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          paint: {
+            "line-color": "#2563eb",
+            "line-width": 6,
+            "line-opacity": 1
+          }
+        });
+      }
+    }
+
+    function fitRoute() {
+      if (!route?.geometry?.coordinates?.length) return;
+
+      const bounds = new maplibregl.LngLatBounds();
+
+      route.geometry.coordinates.forEach((coordinate) => {
+        bounds.extend(coordinate);
+      });
+
+      map.fitBounds(bounds, {
+        padding: 80,
+        maxZoom: 17,
+        duration: 1500
+      });
+    }
+
+    function handleStyleLoad() {
+      renderRoute();
+    }
+
+    map.on("style.load", handleStyleLoad);
+
+    renderRoute();
+    fitRoute();
+
+    return () => {
+      map.off("style.load", handleStyleLoad);
+    };
+  }, [route]);
+
   function changeStyle(nextStyle) {
     setStyle(nextStyle);
     setError("");
@@ -228,6 +338,7 @@ export default function MapView({ position, located, destination }) {
     </div>
   );
 }
+
 
 
 

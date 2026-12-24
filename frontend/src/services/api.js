@@ -35,3 +35,29 @@ export async function searchDestination(query) {
 
   return response.json();
 }
+
+export async function getWalkingRoutes(start, destination, signal) {
+    const params = new URLSearchParams({
+        start_lat: String(start[0]),
+        start_lon: String(start[1]),
+        end_lat: String(destination.latitude),
+        end_lon: String(destination.longitude)
+    });
+
+    const response = await fetch(
+        `${API_BASE_URL}/api/routes/walking?${params}`,
+        { signal }
+    );
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+
+        throw new Error(
+            typeof error.detail === "string"
+                ? error.detail
+                : "Unable to calculate walking routes."
+        );
+    }
+
+    return response.json();
+}
