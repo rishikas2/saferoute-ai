@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.routes.geocoding import router as geocoding_router
 
 app = FastAPI(
     title="SafeRoute AI API",
@@ -30,3 +31,6 @@ def health_check():
         "status": "healthy",
         "service": "SafeRoute AI Backend"
     }
+
+app.include_router(geocoding_router)
+

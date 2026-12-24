@@ -3,7 +3,6 @@ import {
   ShieldCheck,
   MapPin,
   LocateFixed,
-  Navigation,
   Hospital,
   Shield,
   Pill,
@@ -11,13 +10,13 @@ import {
 } from "lucide-react";
 
 import MapView from "../components/MapView";
+import SearchPanel from "../components/SearchPanel";
 import useGeolocation from "../hooks/useGeolocation";
 import { checkHealth } from "../services/api";
 
 export default function Home() {
   const [connected, setConnected] = useState(false);
-  const [destination, setDestination] = useState("");
-  const [message, setMessage] = useState("");
+  const [selectedDestination, setSelectedDestination] = useState(null);
 
   const {
     position,
@@ -32,11 +31,6 @@ export default function Home() {
       .then((data) => setConnected(data.status === "healthy"))
       .catch(() => setConnected(false));
   }, []);
-
-  function searchRoute(event) {
-    event.preventDefault();
-    setMessage("Route generation will be enabled in the next development step.");
-  }
 
   return (
     <div className="dashboard">
@@ -58,48 +52,33 @@ export default function Home() {
       <main className="workspace">
         <aside className="sidebar">
           <h2>Plan your journey</h2>
+
           <p className="muted">
             Explore pedestrian routes and safety information.
           </p>
 
-          <form onSubmit={searchRoute}>
-            <label>Starting location</label>
+          <label>Starting location</label>
 
-            <div className="location-field">
-              <MapPin size={18} />
-              <span>
-                {located ? "Current location detected" : "Location not detected"}
-              </span>
-            </div>
+          <div className="location-field">
+            <MapPin size={18} />
+            <span>
+              {located ? "Current location detected" : "Location not detected"}
+            </span>
+          </div>
 
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={locate}
-              disabled={loading}
-            >
-              <LocateFixed size={18} />
-              {loading ? "Detecting..." : "Use my location"}
-            </button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={locate}
+            disabled={loading}
+          >
+            <LocateFixed size={18} />
+            {loading ? "Detecting..." : "Use my location"}
+          </button>
 
-            {error && <p className="error">{error}</p>}
+          {error && <p className="error">{error}</p>}
 
-            <label>Destination</label>
-
-            <input
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              placeholder="Enter destination"
-              required
-            />
-
-            <button className="primary-button" type="submit">
-              <Navigation size={18} />
-              Find routes
-            </button>
-          </form>
-
-          {message && <p className="muted">{message}</p>}
+          <SearchPanel onSelect={setSelectedDestination} />
 
           <hr />
 
@@ -126,14 +105,18 @@ export default function Home() {
           <div className="disclaimer">
             <Info size={20} />
             <p>
-              Safety information is advisory and does not
-              guarantee personal safety.
+              Safety information is advisory and does
+              not guarantee personal safety.
             </p>
           </div>
         </aside>
 
         <section className="map-panel">
-          <MapView position={position} located={located} />
+          <MapView
+            position={position}
+            located={located}
+            destination={selectedDestination}
+          />
         </section>
       </main>
     </div>

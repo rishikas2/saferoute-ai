@@ -11,10 +11,11 @@ const MAP_STYLES = {
   positron: "https://tiles.openfreemap.org/styles/positron"
 };
 
-export default function MapView({ position, located }) {
+export default function MapView({ position, located, destination }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
+  const destinationMarkerRef = useRef(null);
 
   const [style, setStyle] = useState("liberty");
   const [is3D, setIs3D] = useState(false);
@@ -72,6 +73,8 @@ export default function MapView({ position, located }) {
       observer.disconnect();
       markerRef.current?.remove();
       markerRef.current = null;
+      destinationMarkerRef.current?.remove();
+      destinationMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -106,6 +109,52 @@ export default function MapView({ position, located }) {
       duration: 1500
     });
   }, [position, located]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    destinationMarkerRef.current?.remove();
+    destinationMarkerRef.current = null;
+
+    if (!destination) return;
+
+    const coordinates = [
+      destination.longitude,
+      destination.latitude
+    ];
+
+    destinationMarkerRef.current = new maplibregl.Marker({
+      color: "#dc2626"
+    })
+      .setLngLat(coordinates)
+      .setPopup(
+        new maplibregl.Popup({
+          offset: 25
+        }).setText(destination.name)
+      )
+      .addTo(map);
+
+    if (located) {
+      const bounds = new maplibregl.LngLatBounds();
+
+      bounds.extend([position[1], position[0]]);
+      bounds.extend(coordinates);
+
+      map.fitBounds(bounds, {
+        padding: 70,
+        maxZoom: 17,
+        duration: 1500
+      });
+    } else {
+      map.flyTo({
+        center: coordinates,
+        zoom: 16,
+        duration: 1500
+      });
+    }
+  }, [destination, position, located]);
 
   function changeStyle(nextStyle) {
     setStyle(nextStyle);
@@ -179,5 +228,6 @@ export default function MapView({ position, located }) {
     </div>
   );
 }
+
 
 
