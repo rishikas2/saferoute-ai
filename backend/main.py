@@ -1,20 +1,27 @@
 ﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import get_settings
 from app.routes.geocoding import router as geocoding_router
 from app.routes.routing import router as routing_router
 
+
+settings = get_settings()
+
+
 app = FastAPI(
-    title="SafeRoute AI API",
-    description="Safety-aware navigation and journey support",
-    version="0.1.0"
+    title=settings.app_name,
+    description=settings.app_description,
+    version=settings.app_version
 )
+
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
 )
 
 
@@ -33,8 +40,6 @@ def health_check():
         "service": "SafeRoute AI Backend"
     }
 
+
 app.include_router(geocoding_router)
-
-
 app.include_router(routing_router)
-
