@@ -1,4 +1,4 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     geocoding_language: str = "en"
 
     # External routing baseline and fallback
+    database_url: SecretStr | None = None
+
     ors_api_key: SecretStr | None = None
 
     ors_url: HttpUrl = (
