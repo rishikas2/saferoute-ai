@@ -1,4 +1,4 @@
-﻿const API_BASE_URL =
+const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   "http://127.0.0.1:8000";
 
@@ -14,13 +14,14 @@ export async function checkHealth() {
   return response.json();
 }
 
-export async function searchDestination(query) {
+export async function searchDestination(query, signal) {
   const params = new URLSearchParams({
     q: query.trim()
   });
 
   const response = await fetch(
-    `${API_BASE_URL}/api/geocode/search?${params}`
+    `${API_BASE_URL}/api/geocode/search?${params}`,
+    { signal }
   );
 
   if (!response.ok) {

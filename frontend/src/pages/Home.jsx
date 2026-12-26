@@ -271,7 +271,10 @@ export default function Home() {
             </p>
           )}
 
-          <SearchPanel onSelect={handleDestination} />
+          <SearchPanel
+            selected={selectedDestination}
+            onSelect={handleDestination}
+          />
 
           <button
             type="button"
