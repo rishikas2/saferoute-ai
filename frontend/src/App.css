@@ -600,3 +600,76 @@ button:disabled {
     line-height: 1.5;
 }
 
+
+/* GPS location quality */
+
+.location-quality {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 13px;
+}
+
+.location-quality-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.location-quality-heading span:last-child {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.accuracy-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.location-quality p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+.quality-excellent {
+  color: #4ade80;
+}
+
+.quality-good {
+  color: #86efac;
+}
+
+.quality-moderate {
+  color: #facc15;
+}
+
+.quality-poor {
+  color: #fb923c;
+}
+
+.quality-very-poor {
+  color: #f87171;
+}
+
+.quality-unknown {
+  color: #94a3b8;
+}
+
+/* Early acceptance of estimated GPS location */
+
+.accept-location-button {
+  margin-top: 8px;
+  margin-bottom: 10px;
+  background: rgba(45, 212, 191, 0.08);
+  border-color: #2dd4bf;
+  color: #2dd4bf;
+}
+
+.accept-location-button:hover {
+  background: rgba(45, 212, 191, 0.18);
+}

@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { classifyLocationAccuracy } from "../utils/location";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   MapPin,
@@ -15,6 +16,7 @@ import MapView from "../components/MapView";
 import SearchPanel from "../components/SearchPanel";
 import RouteCard from "../components/RouteCard";
 import useGeolocation from "../hooks/useGeolocation";
+import { isUsableStartLocation } from "../utils/location";
 import { checkHealth, getWalkingRoutes } from "../services/api";
 
 export default function Home() {
@@ -27,14 +29,35 @@ export default function Home() {
   const [routeError, setRouteError] = useState("");
 
   const requestRef = useRef(null);
+  const mapPanelRef = useRef(null);
+  const [pickingStart, setPickingStart] = useState(false);
+
+  const clearRoutes = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+
+    setRoutes([]);
+    setSelectedRouteId(null);
+    setRouteError("");
+    setRouteLoading(false);
+  }, []);
 
   const {
     position,
+    location,
     located,
     loading,
     error,
-    locate
-  } = useGeolocation();
+    locate,
+    acquisitionAccuracy,
+    setManualLocation,
+    acceptEstimatedLocation
+  } = useGeolocation(clearRoutes);
+
+  const accuracyQuality = classifyLocationAccuracy(
+    location?.accuracy
+  );
+
 
   useEffect(() => {
     checkHealth()
@@ -46,28 +69,51 @@ export default function Home() {
     return () => requestRef.current?.abort();
   }, []);
 
-  function clearRoutes() {
-    requestRef.current?.abort();
-    requestRef.current = null;
 
-    setRoutes([]);
-    setSelectedRouteId(null);
-    setRouteError("");
-    setRouteLoading(false);
-  }
 
   function handleDestination(destination) {
     clearRoutes();
     setSelectedDestination(destination);
   }
 
+  function toggleManualSelection() {
+    if (pickingStart) {
+      setPickingStart(false);
+      return;
+    }
+
+    clearRoutes();
+    setPickingStart(true);
+
+    mapPanelRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest"
+    });
+  }
+
+  function handleManualStart(latitude, longitude) {
+    if (setManualLocation(latitude, longitude)) {
+      clearRoutes();
+      setPickingStart(false);
+    }
+  }
+
   function handleLocate() {
+    setPickingStart(false);
     clearRoutes();
     locate();
   }
 
   async function findRoutes() {
-    if (!located || !selectedDestination || loading) return;
+    if (!located || !selectedDestination || loading || routeLoading || pickingStart) return;
+
+    if (!isUsableStartLocation(location)) {
+      clearRoutes();
+      setRouteError(
+        "Refresh your current location before calculating routes."
+      );
+      return;
+    }
 
     clearRoutes();
 
@@ -84,6 +130,13 @@ export default function Home() {
       );
 
       if (controller.signal.aborted) return;
+
+      if (!isUsableStartLocation(location)) {
+        setRouteError(
+          "Location expired while calculating routes. Please refresh."
+        );
+        return;
+      }
 
       if (!data.routes?.length) {
         throw new Error("No walking routes were found.");
@@ -138,7 +191,11 @@ export default function Home() {
           <div className="location-field">
             <MapPin size={18} />
             <span>
-              {located ? "Current location detected" : "Location not detected"}
+              {location?.source === "manual"
+                ? "Manually selected starting point"
+                : located
+                  ? "Current location detected"
+                  : "Location not detected"}
             </span>
           </div>
 
@@ -149,10 +206,70 @@ export default function Home() {
             disabled={loading}
           >
             <LocateFixed size={18} />
-            {loading ? "Detecting..." : "Use my location"}
+            {loading ? "Improving location..." : "Use my location"}
           </button>
 
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+
+          {loading && (
+            <p className="route-helper" role="status">
+              {acquisitionAccuracy === null
+                ? "Searching for your current location..."
+                : `Best accuracy so far: ${Math.ceil(acquisitionAccuracy)} m`}
+            </p>
+          )}
+
+          {loading && acquisitionAccuracy !== null && (
+            <button
+              type="button"
+              className="secondary-button accept-location-button"
+              onClick={acceptEstimatedLocation}
+            >
+              <MapPin size={18} />
+              Use estimated location
+            </button>
+          )}
+
+          {location?.source === "manual" && (
+            <p className="route-helper" role="status">
+              Using your selected starting point.
+              This is not a live GPS location.
+            </p>
+          )}
+
+          {location && location.source !== "manual" && (
+            <div
+              className={`location-quality quality-${accuracyQuality.level}`}
+              role="status"
+            >
+              <div className="location-quality-heading">
+                <span className="accuracy-indicator" />
+                <strong>{accuracyQuality.label} accuracy</strong>
+                <span>{Math.ceil(location.accuracy)} m</span>
+              </div>
+
+              <p>{accuracyQuality.message}</p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={toggleManualSelection}
+            disabled={loading}
+            aria-pressed={pickingStart}
+          >
+            <MapPin size={18} />
+            {pickingStart
+              ? "Cancel location selection"
+              : "Choose starting point on map"}
+          </button>
+
+          {pickingStart && (
+            <p className="route-helper" role="status">
+              Tap your actual starting position on the map.
+            </p>
+          )}
 
           <SearchPanel onSelect={handleDestination} />
 
@@ -164,7 +281,8 @@ export default function Home() {
               !located ||
               !selectedDestination ||
               routeLoading ||
-              loading
+              loading ||
+              pickingStart
             }
           >
             {routeLoading ? (
@@ -180,7 +298,7 @@ export default function Home() {
 
           {!located && (
             <p className="route-helper">
-              Enable your current location to calculate a route.
+              Detect your location or select a starting point on the map.
             </p>
           )}
 
@@ -252,9 +370,13 @@ export default function Home() {
           </div>
         </aside>
 
-        <section className="map-panel">
+        <section className="map-panel" ref={mapPanelRef}>
           <MapView
             position={position}
+            accuracy={location?.accuracy ?? null}
+            manualStart={location?.source === "manual"}
+            pickingStart={pickingStart}
+            onPickStart={handleManualStart}
             located={located}
             destination={selectedDestination}
             routes={routes}

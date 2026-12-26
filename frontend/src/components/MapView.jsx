@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { createLocationAccuracyData } from "../utils/geo";
+import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -11,7 +12,18 @@ const MAP_STYLES = {
   positron: "https://tiles.openfreemap.org/styles/positron"
 };
 
-export default function MapView({ position, located, destination, routes, selectedRouteId, onRouteSelect }) {
+export default function MapView({
+  position,
+  accuracy,
+  located,
+  destination,
+  routes,
+  selectedRouteId,
+  onRouteSelect,
+  manualStart,
+  pickingStart,
+  onPickStart
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -81,9 +93,19 @@ export default function MapView({ position, located, destination, routes, select
   }, []);
 
   useEffect(() => {
-    if (!mapRef.current || !located) return;
+    if (!mapRef.current) return;
+
+    if (!located) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
 
     const coordinates = [position[1], position[0]];
+
+    const locationLabel = manualStart
+      ? "Manually selected starting point"
+      : `Estimated location - accuracy ${Math.ceil(accuracy)} m`;
 
     if (!markerRef.current) {
       const markerElement = document.createElement("div");
@@ -96,11 +118,17 @@ export default function MapView({ position, located, destination, routes, select
         .setPopup(
           new maplibregl.Popup({
             offset: 20
-          }).setText("Your current location")
+          }).setText(
+            locationLabel
+          )
         )
         .addTo(mapRef.current);
     } else {
       markerRef.current.setLngLat(coordinates);
+
+      markerRef.current.getPopup()?.setText(
+        locationLabel
+      );
     }
 
     mapRef.current.flyTo({
@@ -108,7 +136,7 @@ export default function MapView({ position, located, destination, routes, select
       zoom: 17,
       duration: 1500
     });
-  }, [position, located]);
+  }, [position, located, accuracy, manualStart]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -167,7 +195,15 @@ export default function MapView({ position, located, destination, routes, select
     const selectedLayerId = "walking-route-selected";
 
     function renderRoutes() {
-      if (!map.isStyleLoaded()) return;
+      if (!map.isStyleLoaded()) {
+        if (!routes.length) {
+          map.getSource(sourceId)?.setData({
+            type: "FeatureCollection",
+            features: []
+          });
+        }
+        return;
+      }
 
       const data = {
         type: "FeatureCollection",
@@ -248,6 +284,15 @@ export default function MapView({ position, located, destination, routes, select
     }
 
     function handleRouteClick(event) {
+
+      if (pickingStart) {
+        onPickStart(
+          event.lngLat.lat,
+          event.lngLat.lng
+        );
+
+        return;
+      }
       const layers = [selectedLayerId, layerId].filter(
         (id) => map.getLayer(id)
       );
@@ -273,7 +318,13 @@ export default function MapView({ position, located, destination, routes, select
       map.off("style.load", renderRoutes);
       map.off("click", handleRouteClick);
     };
-  }, [routes, selectedRouteId, onRouteSelect]);
+  }, [
+    routes,
+    selectedRouteId,
+    onRouteSelect,
+    pickingStart,
+    onPickStart
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -296,6 +347,106 @@ export default function MapView({ position, located, destination, routes, select
       });
     }
   }, [routes]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    const canvas = map.getCanvas();
+
+    canvas.style.cursor = pickingStart ? "crosshair" : "";
+
+    return () => {
+      canvas.style.cursor = "";
+    };
+  }, [pickingStart]);
+
+
+
+  useEffect(() => {
+
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    const sourceId = "location-accuracy";
+    const fillId = "location-accuracy-fill";
+    const outlineId = "location-accuracy-outline";
+
+    const data = createLocationAccuracyData(
+      position,
+      accuracy,
+      located,
+      manualStart
+    );
+
+    function renderAccuracyCircle(styleReady = false) {
+
+      const existingSource = map.getSource(sourceId);
+
+      if (existingSource) {
+        existingSource.setData(data);
+        return;
+      }
+
+      if (!styleReady && !map.isStyleLoaded()) {
+        return;
+      }
+
+      map.addSource(sourceId, {
+        type: "geojson",
+        data
+      });
+
+      const beforeLayer = map.getLayer("walking-route-outline")
+        ? "walking-route-outline"
+        : undefined;
+
+      map.addLayer({
+        id: fillId,
+        type: "fill",
+        source: sourceId,
+        paint: {
+          "fill-color": "#2563eb",
+          "fill-opacity": 0.15
+        }
+      }, beforeLayer);
+
+      map.addLayer({
+        id: outlineId,
+        type: "line",
+        source: sourceId,
+        paint: {
+          "line-color": "#2563eb",
+          "line-width": 1.5,
+          "line-opacity": 0.7
+        }
+      }, beforeLayer);
+    }
+
+    function handleStyleLoad() {
+      renderAccuracyCircle(true);
+    }
+
+    function handleIdle() {
+      if (!map.getSource(sourceId)) {
+        renderAccuracyCircle();
+      }
+    }
+
+    map.on("style.load", handleStyleLoad);
+    map.on("idle", handleIdle);
+
+    renderAccuracyCircle();
+
+    return () => {
+      map.off("style.load", handleStyleLoad);
+      map.off("idle", handleIdle);
+    };
+
+  }, [position, accuracy, located, manualStart]);
+
 
   function changeStyle(nextStyle) {
     setStyle(nextStyle);
@@ -355,7 +506,7 @@ export default function MapView({ position, located, destination, routes, select
           onClick={recenter}
           disabled={!located}
         >
-          My Location
+          {manualStart ? "Starting point" : "My Location"}
         </button>
 
       </div>
