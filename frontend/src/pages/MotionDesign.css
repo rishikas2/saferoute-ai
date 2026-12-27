@@ -1,0 +1,706 @@
+
+/* SafeRoute AI — Motion and interaction */
+
+@keyframes sr-splash-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sr-screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sr-fade-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sr-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5,150,105,0.35);
+  }
+
+  100% {
+    box-shadow: 0 0 0 16px rgba(5,150,105,0);
+  }
+}
+
+@keyframes sr-draw-route {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.5;
+  }
+
+  70%, 90% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes sr-indeterminate {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(330%); }
+}
+
+@keyframes sr-spin {
+  to { transform: rotate(360deg); }
+}
+
+
+/* Startup and screen transitions */
+
+.sr-launch {
+  animation: sr-splash-exit 400ms 1200ms both;
+}
+
+.sr-plan-content,
+.sr-route-content {
+  animation: sr-screen-enter 400ms ease both;
+}
+
+.sr-shell button {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 120ms ease;
+}
+
+.sr-shell button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.sr-details[open] > .route-activity-panel {
+  animation: sr-screen-enter 300ms ease both;
+}
+
+.sr-shell .maplibregl-popup-content {
+  animation: sr-fade-enter 180ms ease;
+}
+
+
+/* Clean location-selection screen */
+
+.sr-workspace {
+  position: relative;
+}
+
+.sr-shell .sr-plan-screen:not(.sr-picking) {
+  display: block;
+  height: auto;
+  min-height: calc(100dvh - 76px);
+  padding: 24px;
+}
+
+.sr-shell .sr-plan-screen:not(.sr-picking) .sr-panel {
+  position: relative;
+  width: 100%;
+  max-width: 510px;
+  height: auto;
+  margin: 0 auto;
+  padding: 28px;
+  border: 1px solid var(--sr-border);
+  border-radius: 24px;
+  box-shadow: 0 10px 40px rgba(7,26,23,0.05);
+}
+
+.sr-shell .sr-plan-screen:not(.sr-picking) .map-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+
+/* Full-screen map picker */
+
+.sr-shell .sr-picking {
+  display: block;
+  height: calc(100dvh - 76px);
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sr-shell .sr-picking .sr-panel {
+  display: none;
+}
+
+.sr-shell .sr-picking .map-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  visibility: visible;
+  pointer-events: auto;
+  animation: sr-fade-enter 350ms ease;
+}
+
+.sr-map-picking .map-toolbar {
+  display: none;
+}
+
+.sr-map-picking .maplibregl-ctrl-fullscreen {
+  display: none;
+}
+
+.sr-center-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  color: #059669;
+  z-index: 5;
+  filter: drop-shadow(0 4px 4px rgba(0,0,0,0.2));
+}
+
+.sr-center-pin svg {
+  display: block;
+  fill: #ffffff;
+}
+
+.sr-map-back {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 6;
+  background: var(--sr-surface);
+  color: var(--sr-text);
+  border: 1px solid var(--sr-border);
+  border-radius: 24px;
+  padding: 12px 22px;
+  font-weight: 650;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+
+.sr-picker-controls {
+  position: absolute;
+  bottom: 35px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 28px));
+  padding: 20px;
+  border-radius: 22px;
+  border: 1px solid var(--sr-border);
+  background: var(--sr-surface);
+  color: var(--sr-text);
+  z-index: 6;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.18);
+}
+
+.sr-picker-controls h3 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.sr-picker-controls p {
+  color: var(--sr-muted);
+  font-size: 14px;
+  margin: 8px 0 16px;
+}
+
+.sr-confirm-location {
+  width: 100%;
+  min-height: 50px;
+  background: #071a17;
+  border: 0;
+  border-radius: 13px;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+
+/* GPS loading animation */
+
+.sr-gps-loading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: rgba(5,150,105,0.07);
+  border-radius: 12px;
+}
+
+.sr-gps-pulse {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(5,150,105,0.12);
+  color: var(--sr-accent);
+  animation: sr-pulse-ring 1.8s infinite;
+}
+
+.sr-gps-loading strong,
+.sr-gps-loading small {
+  display: block;
+}
+
+.sr-gps-loading small {
+  margin-top: 4px;
+  color: var(--sr-muted);
+}
+
+
+/* Real map loading indicator */
+
+.sr-map-loading {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  color: var(--sr-text);
+  background: var(--sr-surface);
+  border: 1px solid var(--sr-border);
+  border-radius: 24px;
+  font-size: 13px;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+.sr-map-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--sr-border);
+  border-top-color: var(--sr-accent);
+  border-radius: 50%;
+  animation: sr-spin 800ms linear infinite;
+}
+
+
+/* Route calculation screen */
+
+.sr-journey-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: #071a17;
+  color: #ffffff;
+  animation: sr-fade-enter 250ms ease;
+}
+
+.sr-loader-content {
+  width: min(100%, 340px);
+  text-align: center;
+}
+
+.sr-route-animation {
+  width: 240px;
+  max-width: 100%;
+  margin-bottom: 20px;
+}
+
+.sr-animated-route {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: sr-draw-route 2.2s ease infinite;
+}
+
+.sr-loader-content h2 {
+  font-size: 27px;
+  letter-spacing: -0.6px;
+  margin: 10px 0;
+}
+
+.sr-loader-content p {
+  font-size: 14px;
+  color: #a7c9bb;
+  line-height: 1.7;
+}
+
+.sr-indeterminate-track {
+  height: 4px;
+  width: 150px;
+  overflow: hidden;
+  border-radius: 20px;
+  margin: 28px auto 12px;
+  background: rgba(255,255,255,0.12);
+}
+
+.sr-indeterminate-track span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: #34d399;
+  border-radius: 20px;
+  animation: sr-indeterminate 1.4s ease-in-out infinite;
+}
+
+.sr-loader-cancel {
+  padding: 12px 24px;
+  background: transparent;
+  color: #b2d2c6;
+  border: 0;
+  cursor: pointer;
+}
+
+
+/* Route comparison */
+
+.sr-route-screen .map-panel {
+  animation: sr-fade-enter 350ms ease;
+}
+
+.sr-route-screen .sr-route-content {
+  animation: sr-screen-enter 400ms ease both;
+}
+
+
+/* Mobile */
+
+@media (max-width: 760px) {
+
+  .sr-shell .sr-plan-screen:not(.sr-picking) {
+    padding: 16px;
+    min-height: calc(100dvh - 66px);
+  }
+
+  .sr-shell .sr-plan-screen:not(.sr-picking) .sr-panel {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+
+  .sr-shell .sr-picking {
+    height: calc(100dvh - 66px);
+  }
+
+  .sr-picker-controls {
+    padding: 16px;
+  }
+
+  .sr-picker-controls h3 {
+    font-size: 19px;
+  }
+
+  .sr-route-screen .map-panel {
+    height: 52dvh;
+  }
+
+}
+
+
+/* Dark appearance */
+
+@media (prefers-color-scheme: dark) {
+
+  .sr-confirm-location {
+    background: #34d399;
+    color: #071a17;
+  }
+
+}
+
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sr-launch,
+  .sr-shell *,
+  .sr-journey-loader,
+  .sr-journey-loader * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sr-animated-route {
+    stroke-dashoffset: 0;
+  }
+
+  .sr-indeterminate-track span {
+    width: 100%;
+  }
+
+}
+
+
+/* Keep the map visible during route comparison */
+
+body:has(.sr-route-screen) {
+  overflow: hidden;
+}
+
+.sr-shell:has(.sr-route-screen) {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sr-shell .sr-route-screen {
+  overflow: hidden;
+}
+
+.sr-route-screen .sr-panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 760px) {
+
+  .sr-shell .sr-route-screen {
+    height: calc(100dvh - 66px);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sr-shell .sr-route-screen .map-panel {
+    order: -1;
+    flex: 0 0 42%;
+    height: 42%;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .sr-shell .sr-route-screen .sr-panel {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    margin-top: 0;
+    padding: 20px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .sr-route-screen .sr-route-content {
+    gap: 10px;
+  }
+
+  .sr-route-screen .route-options {
+    gap: 10px;
+  }
+
+}
+
+
+/* Compact recent destinations */
+
+.sr-recent-destinations {
+  width: 100%;
+  min-width: 0;
+  margin: 4px 0;
+}
+
+.sr-recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.sr-clear-recent {
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--sr-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sr-recent-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sr-shell .sr-recent-chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px;
+  border: 1px solid var(--sr-border);
+  border-radius: 8px;
+  background: var(--sr-background);
+  color: var(--sr-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sr-recent-chip svg {
+  flex-shrink: 0;
+  color: var(--sr-accent);
+}
+
+.sr-recent-chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-shell .sr-recent-chip:hover {
+  border-color: var(--sr-accent);
+  background: rgba(5,150,105,0.08);
+}
+
+
+/* Unified location search */
+
+.sr-location-search {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sr-location-search > label,
+.sr-pin-label {
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.sr-location-search-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+}
+
+.sr-shell .sr-location-search-form input,
+.sr-shell .sr-pin-label input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--sr-border);
+  border-radius: 10px;
+  background: var(--sr-background);
+  color: var(--sr-text);
+  font: inherit;
+}
+
+.sr-shell .sr-location-search-form button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sr-accent);
+  color: white;
+  padding: 0;
+}
+
+.sr-search-results {
+  display: grid;
+  gap: 5px;
+}
+
+.sr-shell .sr-search-results button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--sr-border);
+  border-radius: 10px;
+  background: var(--sr-background);
+  color: var(--sr-text);
+  min-width: 0;
+}
+
+.sr-search-results button svg,
+.sr-chosen-place svg {
+  flex-shrink: 0;
+  color: var(--sr-accent);
+}
+
+.sr-search-results button span {
+  min-width: 0;
+}
+
+.sr-search-results button strong,
+.sr-search-results button small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.sr-search-results button small {
+  font-size: 11px;
+  color: var(--sr-muted);
+}
+
+.sr-chosen-place {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  color: var(--sr-text);
+  font-size: 13px;
+}
+
+.sr-chosen-place span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-search-loading {
+  margin: 4px 0;
+  color: var(--sr-muted);
+  font-size: 13px;
+}
+
+.sr-pin-label {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.sr-picker-controls .sr-picker-seed {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+
+.sr-shell .sr-picker-controls {
+  max-height: 44%;
+  overflow-y: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.sr-shell .sr-plan-screen .sr-location-form {
+  gap: 9px;
+}
+
+@media (prefers-color-scheme: dark) {
+
+  .sr-shell .sr-location-search-form button {
+    color: #071a17;
+  }
+
+}

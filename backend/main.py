@@ -1,9 +1,11 @@
-﻿from fastapi import FastAPI
+from app.routes.location_labels import router as location_labels_router
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.routes.geocoding import router as geocoding_router
 from app.routes.routing import router as routing_router
+from app.routes.services import router as services_router
 
 
 settings = get_settings()
@@ -43,3 +45,5 @@ def health_check():
 
 app.include_router(geocoding_router)
 app.include_router(routing_router)
+app.include_router(location_labels_router)
+app.include_router(services_router)

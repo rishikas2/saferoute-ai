@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -79,6 +80,19 @@ class Settings(BaseSettings):
     geocoding_language: str = "en"
 
     # External routing baseline and fallback
+    overpass_url: HttpUrl = HttpUrl(
+        "https://overpass.private.coffee/api/interpreter"
+    )
+
+    overpass_fallback_url: HttpUrl | None = None
+
+    @field_validator("overpass_fallback_url", mode="before")
+    @classmethod
+    def normalize_overpass_fallback_url(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     database_url: SecretStr | None = None
 
     ors_api_key: SecretStr | None = None

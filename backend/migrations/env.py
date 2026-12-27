@@ -1,4 +1,4 @@
-﻿from alembic import context
+from alembic import context
 
 from app.core.database import (
     Base,
@@ -6,6 +6,10 @@ from app.core.database import (
     get_engine
 )
 
+
+from app.core.activity_models import activity_datasets, activity_features
+
+from app.core import road_models  # noqa: F401
 
 target_metadata = Base.metadata
 

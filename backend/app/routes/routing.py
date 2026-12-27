@@ -1,8 +1,9 @@
-﻿import httpx
+import httpx
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.services.routing_service import generate_walking_routes
+from app.services.route_activity_integration import attach_route_activity
 
 router = APIRouter(
     prefix="/api/routes",
@@ -40,7 +41,7 @@ async def walking_routes(
         return {
             "profile": "foot-walking",
             "count": len(routes),
-            "routes": routes,
+            "routes": await attach_route_activity(routes),
             "attribution": "OpenRouteService and OpenStreetMap contributors"
         }
 

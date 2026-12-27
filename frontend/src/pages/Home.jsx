@@ -1,23 +1,43 @@
+import { resolveConfirmedPin } from "../utils/locationSelection";
+
+import RecentDestinations from "../components/RecentDestinations";
+
+import {
+  START_HISTORY_KEY,
+  readRecentDestinations,
+  saveRecentDestinations,
+  addRecentDestination
+} from "../utils/recentDestinations";
+
+import JourneyLoader from "../components/JourneyLoader";
+import "./MotionDesign.css";
+
+import { useEffect as useScreenEffect } from "react";
+import SplashScreen from "../components/SplashScreen";
+import "./JourneyDesign.css";
+
+import { createMapDestination } from "../utils/mapDestination";
+import RouteActivityPanel from "../components/RouteActivityPanel";
+import { DEFAULT_ACTIVITY_CATEGORIES } from "../utils/activity";
 import { classifyLocationAccuracy } from "../utils/location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   MapPin,
   LocateFixed,
-  Hospital,
-  Shield,
-  Pill,
   Info,
   Footprints,
   LoaderCircle
 } from "lucide-react";
 
 import MapView from "../components/MapView";
-import SearchPanel from "../components/SearchPanel";
+import LocationSearch from "../components/LocationSearch";
 import RouteCard from "../components/RouteCard";
 import useGeolocation from "../hooks/useGeolocation";
 import { isUsableStartLocation } from "../utils/location";
 import { checkHealth, getWalkingRoutes } from "../services/api";
+
+const EMPTY_ROUTES = [];
 
 export default function Home() {
   const [connected, setConnected] = useState(false);
@@ -144,6 +164,7 @@ export default function Home() {
 
       setRoutes(data.routes);
       setSelectedRouteId(data.routes[0].id);
+      setShowRoutes(true);
 
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -159,40 +180,387 @@ export default function Home() {
     }
   }
 
-  
+
+
+
+  const [activityCategories, setActivityCategories] = useState(
+    DEFAULT_ACTIVITY_CATEGORIES
+  );
+
+  const selectedActivity = routes.find(
+    (route) => route.id === selectedRouteId
+  )?.activity;
+
+  function toggleActivityCategory(category) {
+
+    setActivityCategories((previous) =>
+      previous.includes(category)
+        ? previous.filter((item) => item !== category)
+        : [...previous, category]
+    );
+
+  }
+
+
+  const [pickingDestination, setPickingDestination] = useState(false);
+
+  function toggleDestinationSelection() {
+
+    if (pickingStart || loading || routeLoading) return;
+
+    if (!pickingDestination) {
+
+      mapPanelRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+    }
+
+    setPickingDestination((previous) => !previous);
+  }
+
+  function handleMapDestination(lat, lon, place) {
+
+    const destination = place || createMapDestination(lat, lon);
+
+    selectRecentDestination(destination);
+
+    setPickingDestination(false);
+
+  }
+
+
+
+  const [recentDestinations, setRecentDestinations] = useState(
+    readRecentDestinations
+  );
+
+  useScreenEffect(() => {
+
+    saveRecentDestinations(recentDestinations);
+
+  }, [recentDestinations]);
+
+  function selectRecentDestination(destination) {
+
+    handleDestination(destination);
+
+    setRecentDestinations((previous) =>
+      addRecentDestination(previous, destination)
+    );
+
+  }
+
+
+  const [recentStarts, setRecentStarts] = useState(
+    () => readRecentDestinations(START_HISTORY_KEY)
+  );
+
+  const [confirmedStart, setConfirmedStart] = useState(null);
+
+  const [pickerSeed, setPickerSeed] = useState(null);
+
+  const [pinLabel, setPinLabel] = useState("");
+
+  const [pinResolving, setPinResolving] = useState(false);
+
+  const pinRequestRef = useRef(0);
+
+
+  useScreenEffect(() => {
+
+    saveRecentDestinations(
+      recentStarts,
+      START_HISTORY_KEY
+    );
+
+  }, [recentStarts]);
+
+
+  function openLocationPicker(kind, seed = null) {
+
+    if (
+      loading ||
+      routeLoading ||
+      pickingStart ||
+      pickingDestination
+    ) return;
+
+    setPickerSeed(seed);
+
+    setPinLabel("");
+
+    if (kind === "start") {
+
+      toggleManualSelection();
+
+    } else {
+
+      toggleDestinationSelection();
+
+    }
+
+  }
+
+
+  function cancelLocationPicker() {
+
+    pinRequestRef.current += 1;
+
+    setPinResolving(false);
+    setPickerSeed(null);
+    setPinLabel("");
+
+    if (pickingStart) {
+
+      toggleManualSelection();
+
+    } else if (pickingDestination) {
+
+      toggleDestinationSelection();
+
+    }
+
+  }
+
+
+  function selectRecentStart(place) {
+
+    handleManualStart(
+      place.latitude,
+      place.longitude
+    );
+
+    setConfirmedStart(place);
+
+    setRecentStarts(previous =>
+      addRecentDestination(previous, place)
+    );
+
+  }
+
+
+  async function confirmLocationPin(
+    kind,
+    latitude,
+    longitude
+  ) {
+
+    if (pinResolving) return;
+
+    const requestId = ++pinRequestRef.current;
+
+    setPinResolving(true);
+
+    try {
+
+      const place = await resolveConfirmedPin({
+
+        latitude,
+        longitude,
+        kind,
+
+        seed: pickerSeed,
+
+        customName: pinLabel
+
+      });
+
+      if (
+        requestId !== pinRequestRef.current
+      ) return;
+
+      if (kind === "start") {
+
+        selectRecentStart(place);
+
+      } else {
+
+        handleMapDestination(
+          latitude,
+          longitude,
+          place
+        );
+
+      }
+
+      setPickerSeed(null);
+      setPinLabel("");
+
+    } finally {
+
+      if (
+        requestId === pinRequestRef.current
+      ) {
+
+        setPinResolving(false);
+
+      }
+
+    }
+
+  }
+
+  const [showSplash, setShowSplash] = useState(true);
+
+  const [showRoutes, setShowRoutes] = useState(false);
+
+  const showRouteScreen =
+    showRoutes && routes.length > 0;
+
+  const pickingLocation =
+    pickingStart || pickingDestination;
+
+  const mapVisible =
+    showRouteScreen || pickingLocation;
+
+  useScreenEffect(() => {
+
+    const timer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, 1600);
+
+    return () => window.clearTimeout(timer);
+
+  }, []);
+
+  useScreenEffect(() => {
+
+    window.scrollTo(0, 0);
+
+  }, [showRouteScreen, showSplash, pickingLocation]);
+
+
+
 
   return (
-    <div className="dashboard">
-      <header className="navbar">
-        <div className="brand">
-          <ShieldCheck size={32} />
-          <div>
-            <h1>SafeRoute AI</h1>
-            <small>Safety-aware navigation</small>
+
+    <>
+
+    <div
+      className="sr-shell"
+      inert={showSplash || routeLoading || undefined}
+    >
+
+      <header className="sr-header">
+
+        <div className="sr-brand">
+
+          <div className="sr-brand-icon">
+            <ShieldCheck size={25} />
           </div>
+
+          <div>
+            <strong>SafeRoute AI</strong>
+            <small>Every step matters.</small>
+          </div>
+
         </div>
 
-        <div className={connected ? "connection online" : "connection offline"}>
-          <span className="status-dot" />
-          {connected ? "System online" : "Backend unavailable"}
+        <div className="sr-connection" role="status">
+
+          <span
+            className={
+              connected
+                ? "sr-online-dot"
+                : "sr-offline-dot"
+            }
+          />
+
+          {connected ? "Online" : "Offline"}
+
         </div>
+
       </header>
 
-      <main className="workspace">
-        <aside className="sidebar">
-          <h2>Plan your journey</h2>
+      <main
+        className={
+          showRouteScreen
+            ? "sr-workspace sr-route-screen"
+            : `sr-workspace sr-plan-screen${
+                pickingLocation ? " sr-picking" : ""
+              }`
+        }
+      >
 
-          <p className="muted">
-            Explore pedestrian routes and safety information.
-          </p>
+        <aside className="sidebar sr-panel">
 
-          <label>Starting location</label>
+          {!showRouteScreen ? (
+
+            <section className="sr-plan-content">
+
+              <div className="sr-eyebrow">
+                PLAN YOUR JOURNEY
+              </div>
+
+              <h2>Where are you going?</h2>
+
+              <p className="muted">
+                Explore walking routes and information
+                that helps you make informed choices.
+              </p>
+
+              <div
+                className="sr-location-form"
+                aria-busy={loading}
+              >
+
+                {loading && (
+                  <div className="sr-gps-loading" role="status">
+
+                    <div className="sr-gps-pulse">
+                      <LocateFixed size={22} />
+                    </div>
+
+                    <div>
+                      <strong>Locating you...</strong>
+                      <small>
+                        Improving location accuracy
+                      </small>
+                    </div>
+
+                  </div>
+                )}
+
+
+          <LocationSearch
+            label="Starting location"
+            selected={
+              location?.source === "manual"
+                ? confirmedStart
+                : null
+            }
+            disabled={
+              loading ||
+              routeLoading ||
+              pickingStart ||
+              pickingDestination
+            }
+            onSelect={(place) =>
+              openLocationPicker("start", place)
+            }
+          />
+
+          <RecentDestinations
+            heading="Recent starting points"
+            destinations={recentStarts}
+            onSelect={selectRecentStart}
+            onClear={() => setRecentStarts([])}
+            disabled={
+              loading ||
+              routeLoading ||
+              pickingStart ||
+              pickingDestination
+            }
+          />
+
 
           <div className="location-field">
             <MapPin size={18} />
             <span>
               {location?.source === "manual"
-                ? "Manually selected starting point"
+                ? (confirmedStart?.name || "Manually selected starting point")
                 : located
                   ? "Current location detected"
                   : "Location not detected"}
@@ -203,7 +571,7 @@ export default function Home() {
             type="button"
             className="secondary-button"
             onClick={handleLocate}
-            disabled={loading}
+            disabled={loading || pickingDestination}
           >
             <LocateFixed size={18} />
             {loading ? "Improving location..." : "Use my location"}
@@ -255,8 +623,17 @@ export default function Home() {
           <button
             type="button"
             className="secondary-button"
-            onClick={toggleManualSelection}
-            disabled={loading}
+            onClick={() =>
+              pickingStart
+                ? cancelLocationPicker()
+                : openLocationPicker(
+                    "start",
+                    location?.source === "manual"
+                      ? confirmedStart
+                      : null
+                  )
+            }
+            disabled={loading || pickingDestination}
             aria-pressed={pickingStart}
           >
             <MapPin size={18} />
@@ -267,14 +644,72 @@ export default function Home() {
 
           {pickingStart && (
             <p className="route-helper" role="status">
-              Tap your actual starting position on the map.
+              Move the map beneath the pin and confirm.
             </p>
           )}
 
-          <SearchPanel
+          {!pickingDestination && (
+
+          <LocationSearch
+            label="Destination"
             selected={selectedDestination}
-            onSelect={handleDestination}
+            disabled={
+              loading ||
+              routeLoading ||
+              pickingStart ||
+              pickingDestination
+            }
+            onSelect={(place) =>
+              openLocationPicker("destination", place)
+            }
           />
+
+          )}
+
+          {!pickingDestination && (
+
+            <RecentDestinations
+              destinations={recentDestinations}
+              onSelect={selectRecentDestination}
+              disabled={
+                loading ||
+                routeLoading ||
+                pickingStart ||
+                pickingDestination
+              }
+              onClear={() => setRecentDestinations([])}
+            />
+
+          )}
+
+
+
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() =>
+              pickingDestination
+                ? cancelLocationPicker()
+                : openLocationPicker(
+                    "destination",
+                    selectedDestination
+                  )
+            }
+            disabled={pickingStart || loading || routeLoading}
+            aria-pressed={pickingDestination}
+          >
+            <MapPin size={18} />
+
+            {pickingDestination
+              ? "Cancel destination selection"
+              : "Choose destination on map"}
+          </button>
+
+          {pickingDestination && (
+            <p className="route-helper" role="status">
+              Move the map beneath the pin and confirm.
+            </p>
+          )}
 
           <button
             type="button"
@@ -285,7 +720,8 @@ export default function Home() {
               !selectedDestination ||
               routeLoading ||
               loading ||
-              pickingStart
+              pickingStart ||
+              pickingDestination
             }
           >
             {routeLoading ? (
@@ -307,7 +743,7 @@ export default function Home() {
 
           {located && !selectedDestination && (
             <p className="route-helper">
-              Search and select your destination.
+              Search for your destination or choose it on the map.
             </p>
           )}
 
@@ -317,7 +753,50 @@ export default function Home() {
             </div>
           )}
 
-          {routes.length > 0 && (
+              </div>
+
+              <div className="sr-tip">
+
+                <ShieldCheck size={22} />
+
+                <div>
+
+                  <strong>Walk with more awareness</strong>
+
+                  <p>
+                    Compare route information and mapped
+                    essential services before starting.
+                  </p>
+
+                </div>
+
+              </div>
+
+            </section>
+
+          ) : (
+
+            <section className="sr-route-content">
+
+              <button
+                type="button"
+                className="sr-back-button"
+                onClick={() => setShowRoutes(false)}
+              >
+                &larr; Edit locations
+              </button>
+
+              <div className="sr-eyebrow">
+                YOUR JOURNEY
+              </div>
+
+              <h2>Choose your route</h2>
+
+              <p className="muted">
+                Compare available walking routes.
+              </p>
+
+              {routes.length > 0 && (
             <div className="route-options">
               <h3>
                 {routes.length} Walking {routes.length === 1 ? "Route" : "Routes"}
@@ -342,53 +821,84 @@ export default function Home() {
             </div>
           )}
 
-          <hr />
+              <details className="sr-details">
 
-          <h3>Nearby essential services</h3>
+                <summary>
+                  Activity and essential services
+                </summary>
 
-          <div className="service">
-            <Shield size={20} />
-            Police stations
-            <small>Coming soon</small>
-          </div>
+                <RouteActivityPanel
+            activity={selectedActivity}
+            categories={activityCategories}
+            onToggleCategory={toggleActivityCategory}
+          />
 
-          <div className="service">
-            <Hospital size={20} />
-            Hospitals
-            <small>Coming soon</small>
-          </div>
+              </details>
 
-          <div className="service">
-            <Pill size={20} />
-            Pharmacies
-            <small>Coming soon</small>
-          </div>
-
-          <div className="disclaimer">
+              <div className="disclaimer">
             <Info size={20} />
             <p>
               Safety information is advisory and does
               not guarantee personal safety.
             </p>
           </div>
+
+            </section>
+
+          )}
+
         </aside>
 
-        <section className="map-panel" ref={mapPanelRef}>
+        <section
+          className="map-panel"
+          ref={mapPanelRef}
+          aria-hidden={!mapVisible}
+        >
           <MapView
             position={position}
             accuracy={location?.accuracy ?? null}
             manualStart={location?.source === "manual"}
             pickingStart={pickingStart}
-            onPickStart={handleManualStart}
+            onPickStart={(lat, lon) =>
+              confirmLocationPin("start", lat, lon)
+            }
+            pickingDestination={pickingDestination}
+            onPickDestination={(lat, lon) =>
+              confirmLocationPin("destination", lat, lon)
+            }
+            pickerSeed={pickerSeed}
+            pinLabel={pinLabel}
+            onPinLabelChange={setPinLabel}
+            pinResolving={pinResolving}
+            onCancelPick={cancelLocationPicker}
             located={located}
             destination={selectedDestination}
-            routes={routes}
-            selectedRouteId={selectedRouteId}
+            routes={showRouteScreen ? routes : EMPTY_ROUTES}
+            selectedRouteId={showRouteScreen ? selectedRouteId : null}
             onRouteSelect={setSelectedRouteId}
+            activity={showRouteScreen ? selectedActivity : undefined}
+            activityCategories={activityCategories}
           />
         </section>
-      </main>
-    </div>
-  );
-}
 
+      </main>
+
+    </div>
+
+    {showSplash && (
+      <SplashScreen
+        onContinue={() => setShowSplash(false)}
+      />
+    )}
+
+    {routeLoading && (
+      <JourneyLoader
+        onCancel={() => requestRef.current?.abort()}
+      />
+    )}
+
+    </>
+
+  );
+
+}

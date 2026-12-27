@@ -1,3 +1,5 @@
+import { MapPin as PickerPin } from "lucide-react";
+import { createActivityGeoJSON } from "../utils/activity";
 import { createLocationAccuracyData } from "../utils/geo";
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
@@ -22,16 +24,33 @@ export default function MapView({
   onRouteSelect,
   manualStart,
   pickingStart,
-  onPickStart
+  onPickStart,
+  pickingDestination = false,
+  onPickDestination,
+  onCancelPick,
+  pickerSeed = null,
+  pinLabel = "",
+  onPinLabelChange,
+  pinResolving = false,
+  activity,
+  activityCategories = []
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+
+  const lastFittedRoutes = useRef(null);
+  const activityPopupRef = useRef(null);
   const markerRef = useRef(null);
   const destinationMarkerRef = useRef(null);
 
   const [style, setStyle] = useState("liberty");
   const [is3D, setIs3D] = useState(false);
   const [error, setError] = useState("");
+
+  const [mapBusy, setMapBusy] = useState(true);
+
+  const pickingLocation =
+    pickingStart || pickingDestination;
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -66,7 +85,17 @@ export default function MapView({
       "bottom-left"
     );
 
+    map.on("load", () => {
+      setMapBusy(false);
+    });
+
+    map.on("idle", () => {
+      setMapBusy(false);
+    });
+
     map.on("error", (event) => {
+
+      setMapBusy(false);
       console.error("Map error:", event.error);
       setError("Some map resources could not load.");
     });
@@ -285,14 +314,53 @@ export default function MapView({
 
     function handleRouteClick(event) {
 
-      if (pickingStart) {
-        onPickStart(
-          event.lngLat.lat,
-          event.lngLat.lng
-        );
-
+      if (pickingStart || pickingDestination) {
         return;
       }
+
+
+
+
+      if (map.getLayer("route-activity-points")) {
+
+        const establishments = map.queryRenderedFeatures(
+          event.point,
+          { layers: ["route-activity-points"] }
+        );
+
+        if (establishments.length) {
+
+          const properties = establishments[0].properties;
+
+          activityPopupRef.current?.remove();
+
+          const details = document.createElement("div");
+
+          details.style.whiteSpace = "pre-line";
+
+          details.textContent = [
+            properties.name,
+            properties.label,
+            `${properties.proximity} m from route`,
+            properties.status === "mapped"
+              ? "Mapped classification"
+              : "Classification requires review",
+            "Current availability unverified"
+          ].join("\\n");
+
+          activityPopupRef.current = new maplibregl.Popup({
+            offset: 15
+          })
+            .setLngLat(event.lngLat)
+            .setDOMContent(details)
+            .addTo(map);
+
+          return;
+
+        }
+
+      }
+
       const layers = [selectedLayerId, layerId].filter(
         (id) => map.getLayer(id)
       );
@@ -323,30 +391,255 @@ export default function MapView({
     selectedRouteId,
     onRouteSelect,
     pickingStart,
-    onPickStart
+    onPickStart,
+    pickingDestination,
+    onPickDestination
   ]);
 
+
   useEffect(() => {
+
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    if (!routes.length) {
+
+      lastFittedRoutes.current = null;
+      return;
+
+    }
+
+    if (pickingLocation) return;
+
+    const frame = requestAnimationFrame(() => {
+
+      map.resize();
+
+      const selected = routes.find(
+        (route) => route.id === selectedRouteId
+      );
+
+      const cameraRoutes =
+        lastFittedRoutes.current === routes && selected
+          ? [selected]
+          : routes;
+
+      const bounds = new maplibregl.LngLatBounds();
+
+      cameraRoutes.forEach((route) => {
+
+        route.geometry.coordinates.forEach((coordinate) => {
+
+          bounds.extend(coordinate);
+
+        });
+
+      });
+
+      if (bounds.isEmpty()) return;
+
+      const canvas = map.getCanvas();
+
+      const padding = Math.min(
+        80,
+        Math.max(
+          24,
+          Math.floor(
+            Math.min(
+              canvas.clientWidth,
+              canvas.clientHeight
+            ) * 0.16
+          )
+        )
+      );
+
+      map.fitBounds(bounds, {
+
+        padding,
+        maxZoom: 17,
+
+        duration: window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches ? 0 : 1000
+
+      });
+
+      lastFittedRoutes.current = routes;
+
+    });
+
+    return () => cancelAnimationFrame(frame);
+
+  }, [routes, selectedRouteId, pickingLocation]);
+
+
+  useEffect(() => {
+
+    const map = mapRef.current;
+
+    if (!map || !pickingLocation) return;
+
+    const frame = requestAnimationFrame(() => {
+
+      map.resize();
+
+      activityPopupRef.current?.remove();
+
+      const target =
+        pickerSeed
+
+          ? [
+              pickerSeed.longitude,
+              pickerSeed.latitude
+            ]
+
+          : pickingDestination && destination
+
+          ? [destination.longitude, destination.latitude]
+
+          : located && position
+
+            ? [position[1], position[0]]
+
+            : null;
+
+      map.easeTo({
+
+        ...(target ? {
+          center: target,
+          zoom: Math.max(map.getZoom(), 16)
+        } : {}),
+
+        pitch: 0,
+        bearing: 0,
+
+        duration: window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches ? 0 : 600
+
+      });
+
+    });
+
+    return () => cancelAnimationFrame(frame);
+
+  }, [
+    pickingLocation,
+    pickingDestination,
+    pickerSeed,
+    destination,
+    located,
+    position
+  ]);
+
+
+  function confirmPickedLocation() {
+
+    const map = mapRef.current;
+
+    if (!map || mapBusy || error || pinResolving) return;
+
+    const canvas = map.getCanvas();
+
+    map.stop();
+
+    const coordinates = map.unproject([
+
+      canvas.clientWidth / 2,
+      canvas.clientHeight / 2
+
+    ]);
+
+    const longitude = (
+      (coordinates.lng + 180) % 360 + 360
+    ) % 360 - 180;
+
+    if (pickingStart) {
+
+      onPickStart?.(
+        coordinates.lat,
+        longitude
+      );
+
+    } else if (pickingDestination) {
+
+      onPickDestination?.(
+        coordinates.lat,
+        longitude
+      );
+
+    }
+
+  }
+
+
+  useEffect(() => {
+
     const map = mapRef.current;
 
     if (!map || !routes.length) return;
 
-    const bounds = new maplibregl.LngLatBounds();
+    if (window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches) return;
 
-    routes.forEach((route) => {
-      route.geometry.coordinates.forEach((coordinate) => {
-        bounds.extend(coordinate);
-      });
-    });
+    let frame;
 
-    if (!bounds.isEmpty()) {
-      map.fitBounds(bounds, {
-        padding: 80,
-        maxZoom: 17,
-        duration: 1500
+    function animateHighlight() {
+
+      const layer = "walking-route-selected";
+
+      if (!map.getLayer(layer)) return;
+
+      map.setPaintProperty(
+        layer,
+        "line-opacity-transition",
+        { duration: 0 }
+      );
+
+      map.setPaintProperty(
+        layer,
+        "line-opacity",
+        0.3
+      );
+
+      cancelAnimationFrame(frame);
+
+      frame = requestAnimationFrame(() => {
+
+        if (!map.getLayer(layer)) return;
+
+        map.setPaintProperty(
+          layer,
+          "line-opacity-transition",
+          { duration: 450 }
+        );
+
+        map.setPaintProperty(
+          layer,
+          "line-opacity",
+          1
+        );
+
       });
+
     }
-  }, [routes]);
+
+    map.on("style.load", animateHighlight);
+
+    animateHighlight();
+
+    return () => {
+
+      cancelAnimationFrame(frame);
+
+      map.off("style.load", animateHighlight);
+
+    };
+
+  }, [routes, selectedRouteId]);
+
 
   useEffect(() => {
     const map = mapRef.current;
@@ -355,12 +648,12 @@ export default function MapView({
 
     const canvas = map.getCanvas();
 
-    canvas.style.cursor = pickingStart ? "crosshair" : "";
+    canvas.style.cursor = (pickingStart || pickingDestination) ? "grab" : "";
 
     return () => {
       canvas.style.cursor = "";
     };
-  }, [pickingStart]);
+  }, [pickingStart, pickingDestination]);
 
 
 
@@ -448,10 +741,123 @@ export default function MapView({
   }, [position, accuracy, located, manualStart]);
 
 
+
+  useEffect(() => {
+
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    const sourceId = "route-activity-source";
+    const layerId = "route-activity-points";
+
+    const data = createActivityGeoJSON(
+      activity,
+      activityCategories
+    );
+
+    function renderActivity(styleReady = false) {
+
+      const existing = map.getSource(sourceId);
+
+      if (existing) {
+
+        existing.setData(data);
+
+      } else {
+
+        if (!styleReady && !map.isStyleLoaded()) return;
+
+        map.addSource(sourceId, {
+          type: "geojson",
+          data
+        });
+
+      }
+
+      if (!map.getLayer(layerId)) {
+
+        map.addLayer({
+
+          id: layerId,
+
+          type: "circle",
+
+          source: sourceId,
+
+          paint: {
+
+            "circle-radius": 7,
+
+            "circle-color": [
+              "match",
+              ["get", "category"],
+              "hospital", "#dc2626",
+              "police", "#7c3aed",
+              "pharmacy", "#0d9488",
+              "shop", "#d97706",
+              "food_establishment", "#0891b2",
+              "#64748b"
+            ],
+
+            "circle-opacity": [
+              "case",
+              ["==", ["get", "status"], "mapped"],
+              1,
+              0.5
+            ],
+
+            "circle-stroke-color": "#ffffff",
+
+            "circle-stroke-width": 2
+
+          }
+
+        });
+
+      }
+
+    }
+
+    function handleStyleLoad() {
+      activityPopupRef.current?.remove();
+      renderActivity(true);
+    }
+
+    function handleIdle() {
+
+      if (!map.getSource(sourceId) ||
+          !map.getLayer(layerId)) {
+
+        renderActivity();
+
+      }
+
+    }
+
+    map.on("style.load", handleStyleLoad);
+    map.on("idle", handleIdle);
+
+    renderActivity();
+
+    return () => {
+
+      activityPopupRef.current?.remove();
+
+      map.off("style.load", handleStyleLoad);
+      map.off("idle", handleIdle);
+
+    };
+
+  }, [activity, activityCategories]);
+
+
   function changeStyle(nextStyle) {
+
+    setMapBusy(true);
     setStyle(nextStyle);
     setError("");
-    mapRef.current?.setStyle(MAP_STYLES[nextStyle]);
+    mapRef.current?.setStyle(MAP_STYLES[nextStyle], { diff: false });
   }
 
   function toggle3D() {
@@ -477,12 +883,114 @@ export default function MapView({
   }
 
   return (
-    <div className="modern-map-wrapper">
+    <div
+      className={`modern-map-wrapper${
+        pickingLocation ? " sr-map-picking" : ""
+      }`}
+    >
 
       <div
         ref={containerRef}
         className="modern-map"
       />
+
+      {mapBusy && (
+        <div className="sr-map-loading" role="status">
+
+          <div className="sr-map-spinner" />
+
+          Loading map...
+
+        </div>
+      )}
+
+      {pickingLocation && (
+
+        <>
+
+          <button
+            type="button"
+            className="sr-map-back"
+            onClick={onCancelPick}
+          >
+            Back
+          </button>
+
+          <div
+            className="sr-center-pin"
+            aria-hidden="true"
+          >
+
+            <PickerPin
+              size={52}
+              strokeWidth={2.5}
+            />
+
+          </div>
+
+          <div className="sr-picker-controls">
+
+            <h3>
+
+              {pickingStart
+                ? "Choose starting point"
+                : "Choose destination"}
+
+            </h3>
+
+            <p>
+              Move the map beneath the pin.
+            </p>
+
+            {pickerSeed?.name && (
+
+              <p className="sr-picker-seed">
+                Near {pickerSeed.name}
+              </p>
+
+            )}
+
+            <label className="sr-pin-label">
+
+              Location name (optional)
+
+              <input
+                value={pinLabel}
+                maxLength={100}
+                placeholder="e.g. College main gate"
+                disabled={pinResolving}
+                onChange={(event) =>
+                  onPinLabelChange?.(event.target.value)
+                }
+              />
+
+            </label>
+
+            {error && (
+              <button
+                type="button"
+                onClick={() => changeStyle(style)}
+              >
+                Retry map
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="sr-confirm-location"
+              disabled={mapBusy || Boolean(error) || pinResolving}
+              onClick={confirmPickedLocation}
+            >
+              {pinResolving
+                ? "Confirming location..."
+                : "Confirm location"}
+            </button>
+
+          </div>
+
+        </>
+
+      )}
 
       <div className="map-toolbar">
 
