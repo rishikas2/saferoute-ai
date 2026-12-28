@@ -1,8 +1,9 @@
-﻿import {
+import SafetyScore from "./SafetyScore";
+
+import {
   Footprints,
   Clock,
   Route,
-  Info,
   CheckCircle2,
   Circle
 } from "lucide-react";
@@ -57,10 +58,10 @@ export default function RouteCard({
         </div>
       </div>
 
-      <div className="walking-route-notice">
-        <Info size={16} />
-        <span>Safety assessment pending.</span>
-      </div>
+      <SafetyScore
+        assessment={route.safety_assessment}
+        compact
+      />
     </button>
   );
 }

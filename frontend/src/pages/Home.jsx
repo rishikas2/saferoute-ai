@@ -1,3 +1,5 @@
+import SafetyScore, { SafetyComparison } from "../components/SafetyScore";
+
 import { resolveConfirmedPin } from "../utils/locationSelection";
 
 import RecentDestinations from "../components/RecentDestinations";
@@ -44,6 +46,7 @@ export default function Home() {
   const [selectedDestination, setSelectedDestination] = useState(null);
 
   const [routes, setRoutes] = useState([]);
+  const [safetyComparison, setSafetyComparison] = useState(null);
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState("");
@@ -57,6 +60,7 @@ export default function Home() {
     requestRef.current = null;
 
     setRoutes([]);
+    setSafetyComparison(null);
     setSelectedRouteId(null);
     setRouteError("");
     setRouteLoading(false);
@@ -163,6 +167,7 @@ export default function Home() {
       }
 
       setRoutes(data.routes);
+      setSafetyComparison(data.safety_comparison || null);
       setSelectedRouteId(data.routes[0].id);
       setShowRoutes(true);
 
@@ -186,6 +191,10 @@ export default function Home() {
   const [activityCategories, setActivityCategories] = useState(
     DEFAULT_ACTIVITY_CATEGORIES
   );
+
+  const selectedSafety = routes.find(
+    (route) => route.id === selectedRouteId
+  )?.safety_assessment;
 
   const selectedActivity = routes.find(
     (route) => route.id === selectedRouteId
@@ -806,6 +815,11 @@ export default function Home() {
                 Select a route to highlight it on the map.
               </p>
 
+              <SafetyComparison
+                comparison={safetyComparison}
+                routes={routes}
+              />
+
               {routes.map((route) => (
                 <RouteCard
                   key={route.id}
@@ -820,6 +834,14 @@ export default function Home() {
               </p>
             </div>
           )}
+
+              <details className="sr-details">
+
+                <summary>Safety assessment details</summary>
+
+                <SafetyScore assessment={selectedSafety} />
+
+              </details>
 
               <details className="sr-details">
 

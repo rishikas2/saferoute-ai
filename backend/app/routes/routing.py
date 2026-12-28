@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.services.routing_service import generate_walking_routes
 from app.services.route_activity_integration import attach_route_activity
+from app.services.route_safety_integration import attach_route_safety
 
 router = APIRouter(
     prefix="/api/routes",
@@ -38,10 +39,15 @@ async def walking_routes(
                 detail="No walking routes found."
             )
 
+        routes = await attach_route_activity(routes)
+
+        routes, comparison = await attach_route_safety(routes)
+
         return {
             "profile": "foot-walking",
             "count": len(routes),
-            "routes": await attach_route_activity(routes),
+            "routes": routes,
+            "safety_comparison": comparison,
             "attribution": "OpenRouteService and OpenStreetMap contributors"
         }
 

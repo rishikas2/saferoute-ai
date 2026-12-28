@@ -543,3 +543,115 @@ body:has(.sr-launch) {
   }
 
 }
+
+
+/* SafeRoute safety assessment - Day 2 */
+
+.sr-safety-summary {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+  text-align: left;
+}
+
+.sr-safety-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sr-safety-metrics > span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sr-safety-metrics small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.8;
+  line-height: 1.4;
+}
+
+.sr-safety-metrics strong {
+  font-size: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sr-safety-progress {
+  display: block;
+  height: 6px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.2);
+}
+
+.sr-safety-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c4a35a;
+}
+
+.sr-safety-message {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+
+.sr-safety-details {
+  display: grid;
+  gap: 14px;
+  padding: 12px;
+}
+
+.sr-safety-factors {
+  display: grid;
+  gap: 8px;
+}
+
+.sr-safety-factor {
+  padding: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  border-radius: 10px;
+}
+
+.sr-safety-factor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sr-safety-factor-heading span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.sr-safety-factor p,
+.sr-safety-warnings li,
+.sr-safety-comparison p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+
+.sr-safety-warnings ul {
+  padding-left: 18px;
+}
+
+.sr-safety-comparison {
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 10px;
+  text-align: left;
+}
+
