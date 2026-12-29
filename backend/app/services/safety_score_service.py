@@ -513,8 +513,8 @@ def combine_factors(factors, weights):
 
             else None,
 
-        "assessed_evidence_score": (round(100 * (assessed_contribution) / (assessed_weight), 2) if (assessed_weight) > 0 else None),
-        "evidence_adjusted_index": (round(max(0, min(100, (assessed_contribution) + 0.5 * (100 - (assessed_weight)))), 2) if (assessed_weight) > 0 else None),
+        "assessed_evidence_score": ((round(100 * (assessed_contribution) / (assessed_weight), 2) if (assessed_weight) > 0 else None)),
+        "evidence_adjusted_index": ((round(max(0, min(100, (assessed_contribution) + 0.5 * (100 - (assessed_weight)))), 2) if (assessed_weight) > 0 else None)),
         "evidence_coverage_pct":
 
             round(assessed_weight, 2),

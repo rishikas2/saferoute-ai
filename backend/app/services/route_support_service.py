@@ -1,4 +1,4 @@
-﻿import json
+import json
 import math
 
 from collections import defaultdict
@@ -102,7 +102,7 @@ SAMPLE_QUERY = text("""
 
     ),
 
-    samples AS (
+    samples AS MATERIALIZED (
 
         SELECT
 
@@ -155,7 +155,15 @@ SAMPLE_QUERY = text("""
 
             WHERE f.region = :region
 
-            AND f.tags ->> 'highway' = 'crossing'
+            AND (
+            f.tags ->> 'highway' = 'crossing'
+            OR (
+                f.tags ->> 'footway' = 'crossing'
+                AND ST_GeometryType(
+                    f.geog::geometry
+                ) = 'ST_LineString'
+            )
+        )
 
             AND ST_DWithin(
                 f.geog,
@@ -401,6 +409,51 @@ def assess_route_support(geometry):
             COUNT_QUERY, params
         ).mappings().one()
 
+        crossing_inventory = conn.execute(
+            text("""
+                WITH route AS (
+                    SELECT ST_SetSRID(
+                        ST_GeomFromGeoJSON(:geometry),
+                        4326
+                    )::geography AS geog
+                )
+                SELECT
+
+                    COUNT(*) FILTER (
+                        WHERE f.tags ->> 'highway'
+                            = 'crossing'
+                        AND ST_GeometryType(
+                            f.geog::geometry
+                        ) = 'ST_Point'
+                    ) AS crossing_nodes,
+
+                    COUNT(*) FILTER (
+                        WHERE f.tags ->> 'footway'
+                            = 'crossing'
+                        AND ST_GeometryType(
+                            f.geog::geometry
+                        ) = 'ST_LineString'
+                    ) AS crossing_ways
+
+                FROM saferoute.road_features f, route
+
+                WHERE f.region = :region
+
+                AND (
+                    f.tags ->> 'highway' = 'crossing'
+                    OR f.tags ->> 'footway' = 'crossing'
+                )
+
+                AND ST_DWithin(
+                    f.geog,
+                    route.geog,
+                    :crossing_radius
+                )
+            """),
+            params
+        ).mappings().one()
+
+
     groups = defaultdict(list)
 
     for sample in samples:
@@ -429,6 +482,17 @@ def assess_route_support(geometry):
         })
 
     metrics = summarize_samples(samples)
+
+    metrics["mapped_crossing_nodes"] = int(
+        crossing_inventory["crossing_nodes"]
+    )
+
+    metrics["mapped_crossing_ways"] = int(
+        crossing_inventory["crossing_ways"]
+    )
+
+    metrics["physical_crossing_count_verified"] = False
+
 
     metrics.update({
 
@@ -465,3 +529,7 @@ def assess_route_support(geometry):
         ]
 
     }
+
+# CROSSING_WAY_SUPPORT_4434
+
+# CROSSING_COUNTS_44345

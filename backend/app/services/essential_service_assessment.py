@@ -113,7 +113,7 @@ SAMPLE_QUERY = text(f"""
 
     ),
 
-    samples AS (
+    samples AS MATERIALIZED (
 
         SELECT
 

@@ -41,7 +41,7 @@ MATCH_QUERY = text("""
         ) AS g(i)
     ),
 
-    samples AS (
+    samples AS MATERIALIZED (
         SELECT
             interval_id,
             start_m,

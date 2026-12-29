@@ -1,0 +1,154 @@
+﻿.sr-simple-safety {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.sr-overview-heading {
+    font-size: 15px;
+    font-weight: 650;
+    margin-top: 4px;
+}
+
+.sr-overview-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.sr-overview-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sr-overview-icon {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(100, 170, 140, 0.12);
+    color: #83baa2;
+}
+
+.sr-overview-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sr-overview-copy strong {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sr-overview-copy small {
+    font-size: 12px;
+    line-height: 1.45;
+    opacity: 0.85;
+}
+
+.sr-overview-unknown {
+    color: #c8aa6c;
+}
+
+.sr-journey-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(180, 155, 100, 0.3);
+}
+
+.sr-journey-notice svg {
+    flex-shrink: 0;
+    color: #c8aa6c;
+}
+
+.sr-journey-notice strong {
+    font-size: 14px;
+}
+
+.sr-journey-notice p {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 5px 0 0;
+}
+
+.sr-overview-disclaimer {
+    font-size: 12px;
+    opacity: 0.8;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.sr-technical-details {
+    border-top: 1px solid rgba(128, 128, 128, 0.24);
+    padding-top: 12px;
+}
+
+.sr-technical-details > summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 0;
+}
+
+.sr-technical-details > summary svg {
+    vertical-align: middle;
+    margin: 0 6px;
+}
+
+.sr-technical-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    padding-top: 12px;
+}
+
+.sr-technical-content p {
+    margin: 5px 0;
+}
+
+.sr-overview-copy {
+    flex: 1;
+}
+
+.sr-overview-factor-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 4px;
+    text-align: right;
+}
+
+.sr-factor-value {
+    font-size: 17px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.sr-factor-value small {
+    font-size: 10px;
+    font-weight: 400;
+    opacity: 0.65;
+}
+
+.sr-factor-coverage {
+    font-size: 10px;
+    opacity: 0.7;
+    white-space: nowrap;
+}
+
+.sr-factor-unknown {
+    opacity: 0.45;
+}
+

@@ -77,7 +77,7 @@ SAMPLE_QUERY = text("""
         ) AS i
     ),
 
-    samples AS (
+    samples AS MATERIALIZED (
         SELECT
             interval_id,
             start_m,

@@ -248,3 +248,27 @@ async def attach_route_safety(routes):
     )
 
     return enriched, comparison
+
+
+# EXPERIMENTAL_CRIME_INTEGRATION_4426
+
+from app.services.experimental_crime_integration import (
+    attach_experimental_crime
+)
+
+_build_verified_route_assessment = build_route_assessment
+
+
+def build_route_assessment(route, *args, **kwargs):
+
+    assessment = _build_verified_route_assessment(
+        route, *args, **kwargs
+    )
+
+    if not isinstance(assessment, dict):
+        return assessment
+
+    return attach_experimental_crime(
+        assessment,
+        route["geometry"]
+    )

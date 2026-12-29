@@ -1,4 +1,4 @@
-﻿import json
+import json
 import math
 
 from collections import defaultdict
@@ -68,7 +68,7 @@ BOUNDARY_QUERY = text("""
 
     ),
 
-    samples AS (
+    samples AS MATERIALIZED (
 
         SELECT
 
